@@ -16,8 +16,10 @@ class EnseignantController extends Controller
     public function viewTeachers()
     {
         try {
-            // Fetch teachers with their related user data
-            $enseignants = Enseignant::with('utilisateur')->get();
+            // Un responsable est aussi un « enseignant » en base, mais n'a pas accès aux pages d'appel.
+            $enseignants = Enseignant::with('utilisateur')
+                ->whereHas('utilisateur.role', fn ($role) => $role->where('nom', 'enseignant'))
+                ->get();
             return response()->json($enseignants, 200);
         } catch (\Exception $e) {
             return response()->json([

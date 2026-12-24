@@ -4,18 +4,40 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Models\RapportStage;
+use App\Models\Utilisateur;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class RapportStageController extends Controller
 {
     private const RELATIONS = ['etudiant.utilisateur', 'etudiant.anneeAcademique', 'matiere'];
 
-    /** Responsable : tous les rapports. Étudiant : les siens. Enseignant : ceux de ses classes. */
     public function index(Request $request)
     {
-        $user = $request->user();
-        $rapports = RapportStage::with(self::RELATIONS)->latest('id');
+        $rapports = $this->rapportsVisibles($request->user())->with(self::RELATIONS)->latest('id')->get();
+
+        return response()->json($rapports->map(fn (RapportStage $rapport) => $this->presenter($rapport)));
+    }
+
+    public function download(Request $request, $id)
+    {
+        $rapport = $this->rapportsVisibles($request->user())->findOrFail($id);
+
+        if (!$rapport->file || !Storage::disk('local')->exists($rapport->file)) {
+            return response()->json(['message' => 'Fichier non trouvé'], 404);
+        }
+
+        $nom = str_replace(['/', '\\'], '-', $rapport->titre);
+
+        return Storage::disk('local')->download($rapport->file, $nom . '.' . pathinfo($rapport->file, PATHINFO_EXTENSION));
+    }
+
+    /** Responsable : tous les rapports. Étudiant : les siens. Enseignant : ceux de ses classes. */
+    private function rapportsVisibles(Utilisateur $user): Builder
+    {
+        $rapports = RapportStage::query();
 
         if ($user->hasRole('etudiant')) {
             $rapports->where('etudiant_id', $user->etudiant?->id);
@@ -25,7 +47,7 @@ class RapportStageController extends Controller
             });
         }
 
-        return response()->json($rapports->get()->map(fn (RapportStage $rapport) => $this->presenter($rapport)));
+        return $rapports;
     }
 
     public function store(Request $request)
@@ -47,8 +69,7 @@ class RapportStageController extends Controller
 
         $rapport = RapportStage::create([
             'etudiant_id' => $user->etudiant->id,
-            // Nom aléatoire : le fichier est servi publiquement et ne doit pas pouvoir être deviné.
-            'file' => $request->file('file')?->store('rapports', 'public'),
+            'file' => $request->file('file')?->store('rapports', 'local'),
             'titre' => $request->titre,
             'statut' => 'soumis',
             'date_soumission' => now()->toDateString(),

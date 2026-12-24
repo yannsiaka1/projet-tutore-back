@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 use App\Models\Utilisateur;
@@ -51,7 +52,7 @@ class AuthController extends Controller
             'prenom' => 'required|string|max:255',
             'telephone' => 'required|string|max:20',
             'date_naissance' => 'required|date|before:today',
-            'email' => 'required|email|unique:connexions,email',
+            'email' => 'required|email',
             'password' => 'required|string|min:8|confirmed',
             'role_id' => 'required|exists:roles,id',
         ];
@@ -86,7 +87,6 @@ class AuthController extends Controller
 
         // Validation des données
         $validator = Validator::make($request->all(), $rules, [
-            'email.unique' => 'Un compte existe déjà avec cet e-mail.',
             'password.confirmed' => 'Les deux mots de passe sont différents.',
             'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
         ]);
@@ -94,10 +94,19 @@ class AuthController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
+        // La base distingue les majuscules, pas la connexion : « Jean@… » et « jean@… » sont le même compte.
+        if ($this->connexionPourEmail($request->email)) {
+            return response()->json(['errors' => ['email' => ['Un compte existe déjà avec cet e-mail.']]], 422);
+        }
+
         // Ce rôle administre toute l'application : il ne s'obtient pas librement.
         if ($role->nom === 'responsable academique') {
             $codeAttendu = (string) config('app.code_invitation_responsable');
+            if (RateLimiter::tooManyAttempts('code-invitation', 10)) {
+                return response()->json(['message' => 'Trop de codes erronés, réessayez dans quelques minutes.'], 429);
+            }
             if ($codeAttendu === '' || !hash_equals($codeAttendu, $request->code_invitation)) {
+                RateLimiter::hit('code-invitation', 600);
                 return response()->json(['errors' => ['code_invitation' => ['Code d\'invitation invalide.']]], 422);
             }
         }
@@ -176,6 +185,11 @@ class AuthController extends Controller
         Mail::to($connexion->email)->send(new CodeSecuriteMail($utilisateur, $code));
     }
 
+    private function connexionPourEmail(string $email): ?Connexion
+    {
+        return Connexion::whereRaw('LOWER(email) = ?', [strtolower(trim($email))])->first();
+    }
+
     private function generateMatricule($anneeEntree)
     {
         // Compter le nombre d'étudiants pour l'année d'entrée
@@ -207,7 +221,7 @@ class AuthController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $connexion = Connexion::whereRaw('LOWER(email) = ?', [strtolower(trim($request->email))])->first();
+        $connexion = $this->connexionPourEmail($request->email);
         if (!$connexion || !Hash::check($request->password, $connexion->password) || $connexion->code_securite !== Str::upper(trim($request->code_securite))) {
             return response()->json(['message' => 'Identifiants invalides'], 401);
         }

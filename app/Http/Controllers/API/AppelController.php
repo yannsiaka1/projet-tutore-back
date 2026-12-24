@@ -113,6 +113,10 @@ class AppelController extends Controller
             return response()->json(['message' => 'Appel déjà validé ou verrouillé'], 422);
         }
 
+        if ($appel->presences()->doesntExist()) {
+            return response()->json(['message' => 'Aucune présence saisie : l\'appel ne peut pas être validé'], 422);
+        }
+
         $appel->update(['etat' => 'valide']);
 
         return response()->json(['message' => 'Appel validé', 'appel' => $appel->load(self::RELATIONS)]);

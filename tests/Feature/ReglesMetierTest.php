@@ -114,6 +114,22 @@ class ReglesMetierTest extends TestCase
             ->assertCreated();
     }
 
+    public function test_the_same_email_in_another_case_is_refused(): void
+    {
+        Connexion::create(['email' => 'Jean@Example.com', 'password' => 'x', 'code_securite' => 'ABCDEF', 'utilisateur_id' => $this->etudiant->id]);
+        $this->postJson('/api/auth/register', $this->inscription('etudiant', ['email' => 'jean@example.com']))
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+    }
+
+    public function test_the_invitation_code_cannot_be_guessed(): void
+    {
+        config(['app.code_invitation_responsable' => 'secret']);
+        foreach (range(1, 10) as $essai) {
+            $this->postJson('/api/auth/register', $this->inscription('responsable academique'))->assertUnprocessable();
+        }
+        $this->postJson('/api/auth/register', $this->inscription('responsable academique', ['code_invitation' => 'secret']))->assertTooManyRequests();
+    }
+
     public function test_no_account_is_left_when_the_email_cannot_be_sent(): void
     {
         $avant = Utilisateur::count();
@@ -142,6 +158,7 @@ class ReglesMetierTest extends TestCase
     {
         $this->par($this->etudiant)->getJson('/api/etudiants')->assertForbidden();
         $this->par($this->etudiant)->getJson('/api/presences')->assertForbidden();
+        $this->par($this->etudiant)->getJson('/api/showclasse')->assertForbidden();
         $this->par($this->responsable)->getJson('/api/etudiants')->assertOk()
             ->assertJsonMissingPath('0.utilisateur.telephone');
     }
@@ -180,6 +197,42 @@ class ReglesMetierTest extends TestCase
         ] as $url) {
             $this->deleteJson($url)->assertConflict();
         }
+    }
+
+    public function test_a_class_with_documents_or_a_year_with_enrolments_is_kept(): void
+    {
+        Storage::fake('local');
+        $classe = SalleDeClasse::create(['nom' => 'GL9', 'capacite' => 5, 'filiere_id' => $this->filiere->id, 'responsable_id' => ResponsableAcademique::value('id')]);
+        $annee = AnneeAcademique::create(['annee' => 'Future', 'date_debut' => '2030-09-01', 'date_fin' => '2031-07-01']);
+
+        $this->par($this->responsable)->postJson('/api/documents', [
+            'nom' => 'Réservé', 'type' => 'cours', 'annee_academique_id' => $this->annee->id,
+            'salle_ids' => [$classe->id], 'file' => UploadedFile::fake()->create('c.pdf', 100, 'application/pdf'),
+        ])->assertCreated();
+        $this->deleteJson("/api/deleteclasse/{$classe->id}")->assertConflict();
+
+        $this->postJson("/api/salles-de-classe/{$classe->id}/affecter-etudiant", [
+            'etudiant_id' => $this->etudiant->etudiant->id, 'annee_academique_id' => $annee->id,
+        ])->assertOk();
+        $this->deleteJson("/api/deleteyearschool/{$annee->id}")->assertConflict();
+    }
+
+    public function test_a_semester_with_courses_keeps_its_year(): void
+    {
+        $autre = AnneeAcademique::create(['annee' => 'Autre', 'date_debut' => '2020-09-01', 'date_fin' => '2021-07-01']);
+        $this->par($this->responsable);
+        $this->putJson("/api/updatesemestre/{$this->semestre->id}", ['libelle' => 'S1', 'annee_academique_id' => $autre->id])->assertConflict();
+        $this->putJson("/api/updatesemestre/{$this->semestre->id}", ['libelle' => 'S1', 'annee_academique_id' => $this->annee->id])->assertOk();
+    }
+
+    public function test_an_empty_call_cannot_be_validated(): void
+    {
+        $this->par($this->responsable)->postJson("/api/appels/{$this->appel()->id}/valider")->assertUnprocessable();
+    }
+
+    public function test_only_teachers_are_offered_for_a_course(): void
+    {
+        $this->par($this->responsable)->getJson('/api/enseignants')->assertJsonCount(1)->assertJsonPath('0.utilisateur.id', $this->enseignant->id);
     }
 
     public function test_the_semester_of_a_course_belongs_to_its_year(): void
@@ -249,7 +302,7 @@ class ReglesMetierTest extends TestCase
 
     public function test_a_document_reaches_the_students_of_the_class_once_approved(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $this->affecter($this->etudiant);
         $etranger = $this->utilisateur('etudiant');
 
@@ -270,7 +323,7 @@ class ReglesMetierTest extends TestCase
 
     public function test_documents_for_teachers_stay_hidden_from_students(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $id = $this->par($this->responsable)->postJson('/api/documents/enseignants', [
             'nom' => 'Consignes', 'type' => 'autre', 'annee_academique_id' => $this->annee->id,
             'file' => UploadedFile::fake()->create('c.pdf', 100, 'application/pdf'),
@@ -284,7 +337,7 @@ class ReglesMetierTest extends TestCase
 
     public function test_a_report_is_submitted_then_validated_once(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $id = $this->par($this->etudiant)->postJson('/api/rapports-stage', [
             'titre' => 'Stage', 'matiere_id' => $this->matiere->id, 'file' => UploadedFile::fake()->create('r.pdf', 100, 'application/pdf'),
         ])->assertCreated()
@@ -296,6 +349,18 @@ class ReglesMetierTest extends TestCase
             ->assertOk()->assertJsonPath('rapport.commentaire', 'Bien');
         $this->postJson("/api/rapports-stage/$id/valider", ['statut' => 'rejete'])->assertUnprocessable();
         $this->assertSame('valide', RapportStage::find($id)->statut);
+    }
+
+    public function test_a_report_file_is_only_served_to_those_who_may_read_it(): void
+    {
+        Storage::fake('local');
+        $id = $this->par($this->etudiant)->postJson('/api/rapports-stage', [
+            'titre' => 'Stage A/B', 'file' => UploadedFile::fake()->create('r.pdf', 100, 'application/pdf'),
+        ])->json('rapport.id');
+
+        $this->get("/api/rapports-stage/$id/download")->assertOk()->assertDownload('Stage A-B.pdf');
+        $this->par($this->utilisateur('etudiant'))->getJson("/api/rapports-stage/$id/download")->assertNotFound();
+        $this->par($this->responsable)->get("/api/rapports-stage/$id/download")->assertOk();
     }
 
     public function test_a_notification_is_kept_for_its_author(): void

@@ -9,16 +9,18 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('rapports_stage', function (Blueprint $table) {
-            $table->text('commentaire')->nullable();
-            $table->foreignId('matiere_id')->nullable()->constrained('matieres')->nullOnDelete();
-        });
-
-        Schema::table('documents', function (Blueprint $table) {
-            $table->boolean('approved')->default(false);
-        });
-        // Les documents déjà en ligne étaient visibles de tous : ils le restent.
-        DB::table('documents')->update(['approved' => true]);
+        // Colonnes déjà utilisées par l'ancien code : certaines bases ont pu les recevoir à la main.
+        if (!Schema::hasColumn('rapports_stage', 'commentaire')) {
+            Schema::table('rapports_stage', fn (Blueprint $table) => $table->text('commentaire')->nullable());
+        }
+        if (!Schema::hasColumn('rapports_stage', 'matiere_id')) {
+            Schema::table('rapports_stage', fn (Blueprint $table) => $table->foreignId('matiere_id')->nullable()->constrained('matieres')->nullOnDelete());
+        }
+        if (!Schema::hasColumn('documents', 'approved')) {
+            Schema::table('documents', fn (Blueprint $table) => $table->boolean('approved')->default(false));
+            // Les documents déjà en ligne étaient visibles de tous : ils le restent.
+            DB::table('documents')->update(['approved' => true]);
+        }
 
         // Un étudiant n'a qu'une présence par appel : on garde la dernière saisie.
         DB::table('presences')

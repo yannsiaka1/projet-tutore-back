@@ -41,7 +41,7 @@ Elle crée la base si besoin, lance les migrations et crée les trois rôles.
 
 ## Fichiers envoyés
 
-Les documents et rapports sont écrits dans `storage/app/public`. Sans volume Railway monté sur `/app/storage/app/public`, ils disparaissent à chaque déploiement. La taille maximale est de 20 Mo (`deploy/php/uploads.ini`).
+Les documents et rapports sont écrits dans `storage/app/private` : ils ne se téléchargent qu'à travers l'API, avec les droits de l'utilisateur connecté. Sans volume Railway monté sur `/app/storage/app/private`, ils disparaissent à chaque déploiement. Pour reprendre les fichiers d'une ancienne installation, les déplacer de `storage/app/public` vers ce dossier. La taille maximale est de 20 Mo (`deploy/php/uploads.ini`).
 
 ## Code de sécurité par e-mail
 

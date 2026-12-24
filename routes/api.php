@@ -76,7 +76,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/deletematiere/{id}', [MatiereController::class, 'deletematiere']);
 
     // Salles de classe
-    Route::get('/showclasse', [SalleDeClasseController::class, 'showclasse']);
+    Route::get('/showclasse', [SalleDeClasseController::class, 'showclasse'])
+        ->middleware('role:enseignant,responsable academique');
     Route::post('/createclasse', [SalleDeClasseController::class, 'createclasse']);
     Route::put('/updateclasse/{id}', [SalleDeClasseController::class, 'updateclasse']);
     Route::delete('/deleteclasse/{id}', [SalleDeClasseController::class, 'deleteclasse']);
@@ -105,6 +106,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Rapports de stage
     Route::get('/rapports-stage', [RapportStageController::class, 'index']);
+    Route::get('/rapports-stage/{id}/download', [RapportStageController::class, 'download']);
     Route::post('/rapports-stage', [RapportStageController::class, 'store']);
     Route::post('/rapports-stage/{id}/valider', [RapportStageController::class, 'valider']);
 

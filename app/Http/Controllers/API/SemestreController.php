@@ -63,6 +63,10 @@ class SemestreController extends Controller
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
+        if ((int) $request->annee_academique_id !== $semestre->annee_academique_id && $semestre->cours()->exists()) {
+            return response()->json(['message' => 'Impossible de changer l\'année : des cours sont liés à ce semestre'], 409);
+        }
+
         $semestre->update($request->all());
         return response()->json(['message' => 'Semestre mis à jour', 'semestre' => $semestre->load('anneeAcademique')]);
     }

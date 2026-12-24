@@ -63,7 +63,7 @@ class DocumentController extends Controller
         }
 
         $file = $request->file('file');
-        $path = $file->store($dossier, 'public');
+        $path = $file->store($dossier, 'local');
         if (!$path) {
             Log::error('Échec du stockage du fichier', ['dossier' => $dossier]);
             return response()->json(['error' => 'Échec du stockage du fichier'], 500);
@@ -124,14 +124,14 @@ class DocumentController extends Controller
     {
         $document = Document::visiblePar($request->user())->findOrFail($id);
 
-        if (!Storage::disk('public')->exists($document->url)) {
+        if (!Storage::disk('local')->exists($document->url)) {
             return response()->json(['error' => 'Fichier non trouvé'], 404);
         }
 
         // Un « / » dans le nom ferait échouer l'en-tête de téléchargement.
         $nom = str_replace(['/', '\\'], '-', $document->nom);
 
-        return Storage::disk('public')->download($document->url, $nom . '.' . $document->extension);
+        return Storage::disk('local')->download($document->url, $nom . '.' . $document->extension);
     }
 
     private function presenter(Document $document): array

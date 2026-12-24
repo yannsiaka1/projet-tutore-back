@@ -87,8 +87,8 @@ class SalleDeClasseController extends Controller
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
-        if ($salle->cours()->exists() || $salle->etudiants()->exists()) {
-            return response()->json(['message' => 'Impossible de supprimer : classe liée à des cours ou étudiants'], 409);
+        if ($salle->cours()->exists() || $salle->etudiants()->exists() || $salle->documents()->exists()) {
+            return response()->json(['message' => 'Impossible de supprimer : classe liée à des cours, étudiants ou documents'], 409);
         }
 
         $salle->delete();
