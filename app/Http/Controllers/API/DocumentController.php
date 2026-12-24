@@ -117,7 +117,7 @@ class DocumentController extends Controller
             'annee_academique_id' => 'required|exists:annees_academiques,id',
             'matiere_id' => 'nullable|exists:matieres,id',
             'salle_ids' => 'nullable|array',
-            'salle_ids.*' => 'exists:salle_de_classe,id',
+            'salle_ids.*' => 'exists:salles_de_classe,id',
             'raison' => 'nullable|string|max:500',
         ]);
 

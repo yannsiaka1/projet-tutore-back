@@ -177,10 +177,24 @@ class AuthController extends Controller
 
         return response()->json([
             'access_token' => $token,
-            'redirect_url' => '/',
+            'redirect_url' => $this->dashboardPath($utilisateur->role->nom),
             'role' => $utilisateur->role->nom,
         ]);
     }
+
+    /**
+     * Page d'accueil du frontend pour chaque rôle
+     */
+    private function dashboardPath(string $role): string
+    {
+        return match (strtolower($role)) {
+            'etudiant' => '/dashboard_etudiant',
+            'enseignant' => '/dashboard_enseignant',
+            'responsable academique' => '/dashboard_responsable',
+            default => '/',
+        };
+    }
+
     /**
      * Déconnexion : révoque tous les tokens
      */

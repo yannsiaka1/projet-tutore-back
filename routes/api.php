@@ -87,10 +87,11 @@ Route::middleware('auth:sanctum')->group(function () {
     // Cours
     Route::get('/cours', [CoursController::class, 'index']);
     Route::post('/cours', [CoursController::class, 'store']);
+    // Doit rester avant /cours/{id}, sinon « etudiant » est pris pour un identifiant
+    Route::get('/cours/etudiant', [CoursController::class, 'etudiantCours']);
     Route::get('/cours/{id}', [CoursController::class, 'show']);
     Route::put('/cours/{id}', [CoursController::class, 'update']);
     Route::delete('/cours/{id}', [CoursController::class, 'destroy']);
-    Route::get('/cours/etudiant', [CoursController::class, 'etudiantCours']);
 
     // Documents
     Route::get('/documents', [DocumentController::class, 'index']);
