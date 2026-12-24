@@ -10,6 +10,9 @@ class Utilisateur extends Authenticatable
 {
     use HasFactory, HasApiTokens;
 
+    /** Données personnelles : jamais dans les listes renvoyées par l'API. */
+    protected $hidden = ['telephone', 'date_naissance'];
+
     protected $fillable = ['nom', 'prenom', 'telephone', 'date_naissance', 'photo', 'role_id'];
 
     public function role()

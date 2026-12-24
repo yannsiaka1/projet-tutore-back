@@ -6,13 +6,18 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use App\Models\AnneeAcademique;
+use App\Models\InscriptionSalleEnseignant;
+use App\Models\InscriptionSalleEtudiant;
 use Illuminate\Support\Facades\Log;
 
 class AnneeAcademiqueController extends Controller
 {
+    /** Les listes déroulantes du frontend ne lisent que la première page. */
+    private const PAR_PAGE = 100;
+
     public function showyearschool()
     {
-        $annees = AnneeAcademique::paginate(10);
+        $annees = AnneeAcademique::orderByDesc('date_debut')->paginate(self::PAR_PAGE);
         return response()->json($annees);
     }
 
@@ -75,8 +80,10 @@ class AnneeAcademiqueController extends Controller
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
-        if ($annee->semestres()->exists() || $annee->cours()->exists()) {
-            return response()->json(['message' => 'Impossible de supprimer : année liée à des semestres ou cours'], 409);
+        $affectations = InscriptionSalleEtudiant::where('annee_academique_id', $annee->id)->exists()
+            || InscriptionSalleEnseignant::where('annee_academique_id', $annee->id)->exists();
+        if ($affectations || $annee->semestres()->exists() || $annee->cours()->exists() || $annee->etudiants()->exists() || $annee->documents()->exists()) {
+            return response()->json(['message' => 'Impossible de supprimer : année liée à des semestres, cours, étudiants, affectations ou documents'], 409);
         }
 
         $annee->delete();

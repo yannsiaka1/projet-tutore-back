@@ -29,11 +29,6 @@ class AnneeAcademique extends Model
         return $this->hasMany(Document::class);
     }
 
-    public function rapportsStage()
-    {
-        return $this->hasMany(RapportStage::class);
-    }
-
     public function diplomes()
     {
         return $this->hasMany(Diplome::class);
@@ -42,5 +37,20 @@ class AnneeAcademique extends Model
     public function requetes()
     {
         return $this->hasMany(Requete::class);
+    }
+
+    public function etudiants()
+    {
+        return $this->hasMany(Etudiant::class);
+    }
+
+    public static function courante(): ?self
+    {
+        $aujourdhui = now()->toDateString();
+
+        return self::where('date_debut', '<=', $aujourdhui)
+            ->where('date_fin', '>=', $aujourdhui)
+            ->orderByDesc('date_debut')
+            ->first();
     }
 }

@@ -14,9 +14,16 @@ use App\Models\InscriptionSalleEnseignant;
 
 class SalleDeClasseController extends Controller
 {
+    private const RELATIONS = [
+        'filiere',
+        'responsable.enseignant.utilisateur',
+        'etudiants.utilisateur',
+        'enseignants.utilisateur',
+    ];
+
     public function showclasse()
     {
-        $salles = SalleDeClasse::with(['filiere', 'responsable.enseignant.utilisateur'])->get();
+        $salles = SalleDeClasse::with(self::RELATIONS)->orderBy('nom')->get();
         return response()->json($salles);
     }
 
@@ -24,9 +31,9 @@ class SalleDeClasseController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'nom' => 'required|string|max:255',
-            'capacite' => 'required|integer',
+            'capacite' => 'required|integer|min:1',
             'filiere_id' => 'required|exists:filieres,id',
-            'responsable_id' => 'required|exists:responsable_academiques,id',
+            'responsable_id' => 'nullable|exists:responsable_academiques,id',
         ]);
 
         if ($validator->fails()) {
@@ -38,8 +45,14 @@ class SalleDeClasseController extends Controller
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
-        $salle = SalleDeClasse::create($request->all());
-        return response()->json(['message' => 'Salle créée', 'salle' => $salle], 201);
+        // La classe revient par défaut au responsable connecté.
+        $responsableId = $request->responsable_id ?? $user->enseignant?->responsableAcademique?->id;
+        if (!$responsableId) {
+            return response()->json(['message' => 'Aucun responsable académique pour cette classe'], 422);
+        }
+
+        $salle = SalleDeClasse::create(['responsable_id' => $responsableId] + $request->only(['nom', 'capacite', 'filiere_id']));
+        return response()->json(['message' => 'Salle créée', 'salle' => $salle->load(self::RELATIONS)], 201);
     }
 
     public function updateclasse(Request $request, $id)
@@ -47,9 +60,9 @@ class SalleDeClasseController extends Controller
         $salle = SalleDeClasse::findOrFail($id);
         $validator = Validator::make($request->all(), [
             'nom' => 'required|string|max:255',
-            'capacite' => 'required|integer',
+            'capacite' => 'required|integer|min:1',
             'filiere_id' => 'required|exists:filieres,id',
-            'responsable_id' => 'required|exists:responsable_academiques,id',
+            'responsable_id' => 'nullable|exists:responsable_academiques,id',
         ]);
 
         if ($validator->fails()) {
@@ -61,8 +74,8 @@ class SalleDeClasseController extends Controller
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
-        $salle->update($request->all());
-        return response()->json(['message' => 'Salle mise à jour', 'salle' => $salle]);
+        $salle->update(array_filter($request->only(['nom', 'capacite', 'filiere_id', 'responsable_id'])));
+        return response()->json(['message' => 'Salle mise à jour', 'salle' => $salle->load(self::RELATIONS)]);
     }
 
     public function deleteclasse($id)
@@ -72,6 +85,10 @@ class SalleDeClasseController extends Controller
 
         if (!$user->hasRole('responsable academique')) {
             return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        if ($salle->cours()->exists() || $salle->etudiants()->exists() || $salle->documents()->exists()) {
+            return response()->json(['message' => 'Impossible de supprimer : classe liée à des cours, étudiants ou documents'], 409);
         }
 
         $salle->delete();

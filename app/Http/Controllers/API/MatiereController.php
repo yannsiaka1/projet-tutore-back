@@ -17,7 +17,7 @@ class MatiereController extends Controller
 
     public function showmatiere()
     {
-        $matieres = Matiere::with(['uniteEnseignement.anneeAcademique'])->get();
+        $matieres = Matiere::with('uniteEnseignement')->orderBy('nom')->get();
         return response()->json($matieres);
     }
 
@@ -40,7 +40,7 @@ class MatiereController extends Controller
         }
 
         $matiere = Matiere::create($request->all());
-        return response()->json(['message' => 'Matière créée', 'matiere' => $matiere], 201);
+        return response()->json(['message' => 'Matière créée', 'matiere' => $matiere->load('uniteEnseignement')], 201);
     }
 
     public function updatematiere(Request $request, $id)
@@ -63,7 +63,7 @@ class MatiereController extends Controller
         }
 
         $matiere->update($request->all());
-        return response()->json(['message' => 'Matière mise à jour', 'matiere' => $matiere]);
+        return response()->json(['message' => 'Matière mise à jour', 'matiere' => $matiere->load('uniteEnseignement')]);
     }
 
     public function deletematiere($id)
@@ -73,6 +73,10 @@ class MatiereController extends Controller
 
         if (!$user->hasRole('responsable academique')) {
             return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        if ($matiere->cours()->exists()) {
+            return response()->json(['message' => 'Impossible de supprimer : matière liée à des cours'], 409);
         }
 
         $matiere->delete();

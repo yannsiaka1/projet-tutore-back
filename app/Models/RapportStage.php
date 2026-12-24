@@ -1,17 +1,14 @@
 <?php
 
-
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-
 
 class RapportStage extends Model
 {
 
     protected $table = 'rapports_stage';
-    protected $fillable = ['etudiant_id','file','titre', 'statut', 'date_soumission'];
+    protected $fillable = ['etudiant_id','file','titre', 'statut', 'commentaire', 'date_soumission', 'matiere_id'];
     public function etudiant()
     {
         return $this->belongsTo(Etudiant::class);
@@ -20,16 +17,6 @@ class RapportStage extends Model
     public function matiere()
     {
         return $this->belongsTo(Matiere::class);
-    }
-
-    public function enseignant()
-    {
-        return $this->belongsTo(Enseignant::class);
-    }
-
-    public function anneeAcademique()
-    {
-        return $this->belongsTo(AnneeAcademique::class);
     }
 
     public function salleDeClasse()

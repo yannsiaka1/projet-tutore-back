@@ -43,6 +43,13 @@ class AffectationController extends Controller
             return response()->json(['message' => 'L\'étudiant est déjà inscrit dans cette salle pour cette année académique'], 409);
         }
 
+        $inscrits = InscriptionSalleEtudiant::where('salle_de_classe_id', $salle->id)
+            ->where('annee_academique_id', $request->annee_academique_id)
+            ->count();
+        if ($inscrits >= $salle->capacite) {
+            return response()->json(['message' => "La classe est complète ({$salle->capacite} places)"], 409);
+        }
+
         // Créer l'inscription
         InscriptionSalleEtudiant::create([
             'salle_de_classe_id' => $salle->id,

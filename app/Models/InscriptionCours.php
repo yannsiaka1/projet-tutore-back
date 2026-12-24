@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class InscriptionCours extends Model
 {
+    protected $table = 'inscriptions_cours';
+
     public function etudiant()
     {
         return $this->belongsTo(Etudiant::class);
