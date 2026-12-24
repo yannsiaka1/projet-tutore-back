@@ -20,7 +20,10 @@ DB_DATABASE=projet_tutore
 SESSION_DRIVER=file
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
-MAIL_MAILER=log
+MAIL_MAILER=brevo
+BREVO_API_KEY=...
+MAIL_FROM_ADDRESS=...
+MAIL_FROM_NAME="ERP IUT Douala"
 CODE_INVITATION_RESPONSABLE=...
 RAILPACK_PHP_EXTENSIONS=pdo_pgsql
 COMPOSER_NO_DEV=1
@@ -45,7 +48,22 @@ Les documents et rapports sont écrits dans `storage/app/private` : ils ne se t�
 
 ## Code de sécurité par e-mail
 
-Chaque inscription envoie un code, exigé à la connexion. Railway bloque le SMTP hors offre Pro : il faut un service d'envoi par API HTTPS. Avec `MAIL_MAILER=log`, aucun e-mail ne part et le code s'affiche dans les logs du service.
+Chaque inscription envoie un code, exigé à la connexion. Railway bloque le SMTP hors offre Pro : l'envoi passe par l'API HTTPS de [Brevo](https://www.brevo.com).
+
+```text
+MAIL_MAILER=brevo
+BREVO_API_KEY=...
+MAIL_FROM_ADDRESS=adresse-validee@exemple.com
+MAIL_FROM_NAME="ERP IUT Douala"
+```
+
+1. Dans Brevo, créer l'expéditeur et valider son adresse avec le code reçu par e-mail. `MAIL_FROM_ADDRESS` doit être exactement cette adresse.
+2. Créer une clé API (pas une clé SMTP) et la mettre dans `BREVO_API_KEY`, uniquement dans les variables Railway.
+3. Dans la page des adresses IP autorisées, désactiver le blocage des adresses inconnues pour les clés API : l'adresse de sortie de Railway peut changer, et l'envoi s'arrêterait.
+
+Sans nom de domaine à soi, Brevo remplace l'adresse d'expédition par une adresse en `@brevosend.com` et le message peut arriver dans les indésirables.
+
+Si l'envoi échoue, le compte n'est pas créé, l'utilisateur est invité à réessayer et la cause est dans les logs du service. Avec `MAIL_MAILER=log`, aucun e-mail ne part et le code s'affiche dans ces logs : à réserver aux essais.
 
 ## Tests
 
