@@ -10,9 +10,12 @@ use Illuminate\Support\Facades\Log;
 
 class AnneeAcademiqueController extends Controller
 {
+    /** Les listes déroulantes du frontend ne lisent que la première page. */
+    private const PAR_PAGE = 100;
+
     public function showyearschool()
     {
-        $annees = AnneeAcademique::paginate(10);
+        $annees = AnneeAcademique::orderByDesc('date_debut')->paginate(self::PAR_PAGE);
         return response()->json($annees);
     }
 
@@ -75,8 +78,8 @@ class AnneeAcademiqueController extends Controller
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
-        if ($annee->semestres()->exists() || $annee->cours()->exists()) {
-            return response()->json(['message' => 'Impossible de supprimer : année liée à des semestres ou cours'], 409);
+        if ($annee->semestres()->exists() || $annee->cours()->exists() || $annee->etudiants()->exists() || $annee->documents()->exists()) {
+            return response()->json(['message' => 'Impossible de supprimer : année liée à des semestres, cours, étudiants ou documents'], 409);
         }
 
         $annee->delete();

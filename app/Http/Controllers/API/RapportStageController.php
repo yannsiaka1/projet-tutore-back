@@ -1,118 +1,39 @@
 <?php
 
-// namespace App\Http\Controllers\API;
-
-// use App\Http\Controllers\Controller;
-// use Illuminate\Http\Request;
-// use Illuminate\Support\Facades\Validator;
-// use App\Models\RapportStage;
-// use App\Models\Document;
-
-// class RapportStageController extends Controller
-// {
-//     public function index(Request $request)
-//     {
-//         $rapports = RapportStage::with(['etudiant.utilisateur', 'document'])->get();
-//         return response()->json($rapports);
-//     }
-
-//     public function store(Request $request)
-//     {
-//         $validator = Validator::make($request->all(), [
-//             'titre' => 'required|string|max:255',
-//             'document_id' => 'required|exists:documents,id',
-//             'annee_academique_id' => 'required|exists:annees_academiques,id',
-//         ]);
-
-//         if ($validator->fails()) {
-//             return response()->json(['errors' => $validator->errors()], 422);
-//         }
-
-//         $user = $request->user();
-//         if (!$user->hasRole('etudiant')) {
-//             return response()->json(['message' => 'Non autorisé'], 403);
-//         }
-
-//         $rapport = RapportStage::create([
-//             'etudiant_id' => $user->etudiant->id,
-//             'document_id' => $request->document_id,
-//             'titre' => $request->titre,
-//             'statut' => 'soumis',
-//             'date_soumission' => now(),
-//             'annee_academique_id' => $request->annee_academique_id,
-//         ]);
-
-//         return response()->json(['message' => 'Rapport soumis', 'rapport' => $rapport], 201);
-//     }
-
-//     public function valider(Request $request, $id)
-//     {
-//         $rapport = RapportStage::findOrFail($id);
-//         $user = $request->user();
-
-//         if (!$user->hasRole('responsable academique')) {
-//             return response()->json(['message' => 'Non autorisé'], 403);
-//         }
-
-//         $rapport->statut = 'valide';
-//         $rapport->save();
-
-//         return response()->json(['message' => 'Rapport validé']);
-//     }
-// }
-
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Models\RapportStage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use App\Models\RapportStage;
-use App\Models\Document;
 
 class RapportStageController extends Controller
 {
+    private const RELATIONS = ['etudiant.utilisateur', 'etudiant.anneeAcademique', 'matiere'];
+
+    /** Responsable : tous les rapports. Étudiant : les siens. Enseignant : ceux de ses classes. */
     public function index(Request $request)
     {
-        $rapports = RapportStage::with(['etudiant', 'matiere', 'enseignant', 'anneeAcademique'])
-            ->get()
-            ->map(function ($rapport) {
-                return [
-                    'id' => $rapport->id,
-                    'titre' => $rapport->titre,
-                    'statut' => $rapport->statut,
-                    'date_soumission' => $rapport->date_soumission,
-                    'file' => $rapport->file,
-                    'etudiant' => $rapport->etudiant ? [
-                        'id' => $rapport->etudiant->id,
-                        'nom' => $rapport->etudiant->nom,
-                        'prenom' => $rapport->etudiant->prenom,
-                    ] : null,
-                    'matiere' => $rapport->matiere ? [
-                        'id' => $rapport->matiere->id,
-                        'nom' => $rapport->matiere->nom,
-                    ] : null,
-                    'enseignant' => $rapport->enseignant ? [
-                        'id' => $rapport->enseignant->id,
-                        'nom' => $rapport->enseignant->nom,
-                        'prenom' => $rapport->enseignant->prenom,
-                    ] : null,
-                    'anneeAcademique' => $rapport->anneeAcademique ? [
-                        'id' => $rapport->anneeAcademique->id,
-                        'annee' => $rapport->anneeAcademique->annee,
-                    ] : null,
-                ];
+        $user = $request->user();
+        $rapports = RapportStage::with(self::RELATIONS)->latest('id');
+
+        if ($user->hasRole('etudiant')) {
+            $rapports->where('etudiant_id', $user->etudiant?->id);
+        } elseif (!$user->hasRole('responsable academique')) {
+            $rapports->whereHas('etudiant.salles.enseignants', function ($query) use ($user) {
+                $query->where('enseignants.id', $user->enseignant?->id);
             });
+        }
 
-        return response()->json($rapports);
+        return response()->json($rapports->get()->map(fn (RapportStage $rapport) => $this->presenter($rapport)));
     }
-
 
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'titre' => 'required|string|max:255',
             'matiere_id' => 'nullable|exists:matieres,id',
-            'file' => 'nullable|file|mimes:pdf,doc,docx|max:10240', // 10MB max
+            'file' => 'nullable|file|mimes:pdf,doc,docx|max:10240', // 10 Mo
         ]);
 
         if ($validator->fails()) {
@@ -120,27 +41,24 @@ class RapportStageController extends Controller
         }
 
         $user = $request->user();
-        if (!$user->hasRole('etudiant')) {
+        if (!$user->hasRole('etudiant') || !$user->etudiant) {
             return response()->json(['message' => 'Non autorisé'], 403);
-        }
-
-        $filePath = null;
-        if ($request->hasFile('file')) {
-            $file = $request->file('file');
-            $filename = time() . '_' . str_replace(' ', '_', $file->getClientOriginalName());
-            $filePath = $file->storeAs('rapports', $filename, 'public');
         }
 
         $rapport = RapportStage::create([
             'etudiant_id' => $user->etudiant->id,
-            'file' => $filePath,
+            // Nom aléatoire : le fichier est servi publiquement et ne doit pas pouvoir être deviné.
+            'file' => $request->file('file')?->store('rapports', 'public'),
             'titre' => $request->titre,
             'statut' => 'soumis',
-            'date_soumission' => now(),
+            'date_soumission' => now()->toDateString(),
             'matiere_id' => $request->matiere_id,
         ]);
 
-        return response()->json(['message' => 'Rapport soumis', 'rapport' => $rapport->load('etudiant', 'matiere', 'enseignant', 'anneeAcademique')], 201);
+        return response()->json([
+            'message' => 'Rapport soumis',
+            'rapport' => $this->presenter($rapport->load(self::RELATIONS)),
+        ], 201);
     }
 
     public function valider(Request $request, $id)
@@ -154,17 +72,38 @@ class RapportStageController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $rapport = RapportStage::findOrFail($id);
-        $user = $request->user();
-
-        if (!$user->hasRole('responsable academique')) {
+        if (!$request->user()->hasRole('responsable academique')) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
-        $rapport->statut = $request->statut;
-        $rapport->commentaire = $request->commentaire;
-        $rapport->save();
+        $rapport = RapportStage::with(self::RELATIONS)->findOrFail($id);
+        if ($rapport->statut !== 'soumis') {
+            return response()->json(['message' => 'Ce rapport a déjà été traité'], 422);
+        }
 
-        return response()->json(['message' => 'Rapport mis à jour', 'rapport' => $rapport]);
+        $rapport->update($request->only(['statut', 'commentaire']));
+
+        return response()->json(['message' => 'Rapport mis à jour', 'rapport' => $this->presenter($rapport)]);
+    }
+
+    private function presenter(RapportStage $rapport): array
+    {
+        $etudiant = $rapport->etudiant;
+
+        return [
+            'id' => $rapport->id,
+            'titre' => $rapport->titre,
+            'statut' => $rapport->statut,
+            'commentaire' => $rapport->commentaire,
+            'date_soumission' => $rapport->date_soumission,
+            'file' => $rapport->file,
+            'etudiant' => [
+                'id' => $etudiant->id,
+                'nom' => $etudiant->utilisateur->nom,
+                'prenom' => $etudiant->utilisateur->prenom,
+            ],
+            'matiere' => $rapport->matiere?->only(['id', 'nom']),
+            'annee_academique' => $etudiant->anneeAcademique?->only(['id', 'annee']),
+        ];
     }
 }

@@ -19,8 +19,4 @@ class UniteEnseignement extends Model
         return $this->hasMany(Matiere::class, 'ue_id');
     }
 
-    public function anneeAcademique()
-    {
-        return $this->belongsTo(AnneeAcademique::class, 'annee_academique_id');
-    }
 }

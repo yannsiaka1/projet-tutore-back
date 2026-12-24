@@ -123,4 +123,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Exigé pour s'inscrire comme responsable académique ; vide = inscription fermée pour ce rôle.
+    'code_invitation_responsable' => env('CODE_INVITATION_RESPONSABLE'),
+
 ];

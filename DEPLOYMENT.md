@@ -21,12 +21,15 @@ SESSION_DRIVER=file
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
 MAIL_MAILER=log
+CODE_INVITATION_RESPONSABLE=...
 RAILPACK_PHP_EXTENSIONS=pdo_pgsql
 COMPOSER_NO_DEV=1
 PHP_INI_SCAN_DIR=:/app/deploy/php
 ```
 
 `FRONTEND_URL` accepte plusieurs domaines séparés par des virgules, sans `/api`. Un domaine absent est bloqué par le navigateur (CORS).
+
+`CODE_INVITATION_RESPONSABLE` est le code à saisir pour créer un compte de responsable académique, qui administre toute l'application. À choisir long et à ne donner qu'aux personnes concernées ; vide, ce rôle ne peut pas s'inscrire.
 
 ## Commande de pré-déploiement
 

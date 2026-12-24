@@ -17,8 +17,12 @@ return Application::configure(basePath: dirname(__DIR__))
 })
 
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->alias(['role' => \App\Http\Middleware\VerifierRole::class]);
+        // API seule : pas de page « login » vers laquelle rediriger.
+        $middleware->redirectGuestsTo(fn () => null);
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('api/*') || $request->expectsJson());
         //
     })->create();

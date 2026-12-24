@@ -10,9 +10,12 @@ use Illuminate\Support\Facades\Log;
 
 class SemestreController extends Controller
 {
+    /** Les listes déroulantes du frontend ne lisent que la première page. */
+    private const PAR_PAGE = 100;
+
     public function showsemestre()
     {
-        $semestres = Semestre::with('anneeAcademique')->paginate(10);
+        $semestres = Semestre::with('anneeAcademique')->orderByDesc('annee_academique_id')->orderBy('libelle')->paginate(self::PAR_PAGE);
         return response()->json($semestres);
     }
 
@@ -40,7 +43,7 @@ class SemestreController extends Controller
         }
 
         $semestre = Semestre::create($request->all());
-        return response()->json(['message' => 'Semestre créé', 'semestre' => $semestre], 201);
+        return response()->json(['message' => 'Semestre créé', 'semestre' => $semestre->load('anneeAcademique')], 201);
     }
 
     public function updatesemestre(Request $request, $id)
@@ -61,7 +64,7 @@ class SemestreController extends Controller
         }
 
         $semestre->update($request->all());
-        return response()->json(['message' => 'Semestre mis à jour', 'semestre' => $semestre]);
+        return response()->json(['message' => 'Semestre mis à jour', 'semestre' => $semestre->load('anneeAcademique')]);
     }
 
     public function deletesemestre($id)

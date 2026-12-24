@@ -11,7 +11,7 @@ class UniteEnseignementController extends Controller
 {
     public function showUE()
     {
-        $ues = UniteEnseignement::with('filiere')->get();
+        $ues = UniteEnseignement::with('filiere')->orderBy('nom')->get();
         return response()->json($ues);
     }
 
@@ -33,7 +33,7 @@ class UniteEnseignementController extends Controller
         }
 
         $ue = UniteEnseignement::create($request->all());
-        return response()->json(['message' => 'Unité d\'enseignement créée', 'ue' => $ue], 201);
+        return response()->json(['message' => 'Unité d\'enseignement créée', 'ue' => $ue->load('filiere')], 201);
     }
 
     public function updateUE(Request $request, $id)
@@ -55,7 +55,7 @@ class UniteEnseignementController extends Controller
         }
 
         $ue->update($request->all());
-        return response()->json(['message' => 'Unité d\'enseignement mise à jour', 'ue' => $ue]);
+        return response()->json(['message' => 'Unité d\'enseignement mise à jour', 'ue' => $ue->load('filiere')]);
     }
 
     public function deleteUE($id)
@@ -65,6 +65,10 @@ class UniteEnseignementController extends Controller
 
         if (!$user->hasRole('responsable academique')) {
             return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        if ($ue->matieres()->exists()) {
+            return response()->json(['message' => 'Impossible de supprimer : UE liée à des matières'], 409);
         }
 
         $ue->delete();

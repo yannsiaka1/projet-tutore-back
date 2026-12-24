@@ -12,7 +12,7 @@ class FiliereController extends Controller
 {
     public function showfiliere()
     {
-        $filieres = Filiere::all();
+        $filieres = Filiere::orderBy('nom')->get();
         return response()->json($filieres);
     }
 
@@ -75,6 +75,11 @@ class FiliereController extends Controller
 
         if (!$user->hasRole('responsable academique')) {
             return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        // Les clés étrangères sont en cascade : sans ce contrôle, les étudiants seraient supprimés aussi.
+        if ($filiere->etudiants()->exists() || $filiere->salles()->exists() || $filiere->unitesEnseignement()->exists()) {
+            return response()->json(['message' => 'Impossible de supprimer : filière liée à des étudiants, classes ou UE'], 409);
         }
 
         $filiere->delete();

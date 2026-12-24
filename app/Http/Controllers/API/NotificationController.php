@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class NotificationController extends Controller
 {
@@ -18,16 +19,10 @@ class NotificationController extends Controller
     public function index(Request $request)
     {
         $notifications = Notification::where('user_id', $request->user()->id)
-            ->orderBy('date', 'desc')
+            ->orderByDesc('date')
+            ->orderByDesc('id')
             ->get()
-            ->map(function ($notification) {
-                return [
-                    'id' => $notification->id,
-                    'message' => $notification->message,
-                    'date' => $notification->date->toDateString(),
-                    'is_read' => $notification->is_read,
-                ];
-            });
+            ->map(fn (Notification $notification) => $this->presenter($notification));
 
         return response()->json($notifications);
     }
@@ -48,5 +43,33 @@ class NotificationController extends Controller
         $notification->update(['is_read' => true]);
 
         return response()->json(['message' => 'Notification marquée comme lue']);
+    }
+
+    /** Garde une trace, pour l'utilisateur connecté, d'une action qu'il vient de faire. */
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), ['message' => 'required|string|max:255']);
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $notification = Notification::create([
+            'user_id' => $request->user()->id,
+            'message' => $request->message,
+            'date' => now()->toDateString(),
+            'is_read' => false,
+        ]);
+
+        return response()->json($this->presenter($notification), 201);
+    }
+
+    private function presenter(Notification $notification): array
+    {
+        return [
+            'id' => $notification->id,
+            'message' => $notification->message,
+            'date' => $notification->date->toDateString(),
+            'is_read' => $notification->is_read,
+        ];
     }
 }

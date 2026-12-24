@@ -19,7 +19,7 @@ class EtudiantController extends Controller
     {
         try {
             // Fetch teachers with their related user data
-            $etudiants = Etudiant::with('utilisateur')->get();
+            $etudiants = Etudiant::with(['utilisateur', 'salles'])->get();
             return response()->json($etudiants, 200);
         } catch (\Exception $e) {
             return response()->json([

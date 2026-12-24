@@ -23,8 +23,4 @@ class Presence extends Model
         return $this->belongsTo(Etudiant::class);
     }
 
-    public function statut()
-    {
-        return $this->belongsTo(StatutPresence::class, 'statut_id');
-    }
 }

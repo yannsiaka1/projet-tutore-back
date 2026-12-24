@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class ValidationNote extends Model
 {
+    protected $table = 'validations_notes';
+
     public function note()
     {
         return $this->belongsTo(Note::class);
